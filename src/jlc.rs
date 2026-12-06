@@ -1,16 +1,16 @@
 use reqwest::{Client, Response};
 
-pub struct JLC {
-    user: String,
-    password: String,
-    host: String,
+pub struct JLC<'a> {
+    user: &'a String,
+    password: &'a String,
+    host: &'a String,
     port: u32,
     ssl: bool,
     client: Client
 }
 
-impl JLC {
-    pub fn new(user: String, password: String, host: String, port: u32, ssl: bool) -> Self {
+impl<'a> JLC<'a> {
+    pub fn new(user: &'a String, password: &'a String, host: &'a String, port: u32, ssl: bool) -> Self {
         JLC {
             user,
             password,
