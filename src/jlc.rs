@@ -2,6 +2,27 @@ use reqwest::{Client, Response};
 
 use crate::Error;
 
+/// Client for the j-lawyer.org REST API.
+///
+/// A `JLC` holds the server's base URL, the credentials used for HTTP basic
+/// authentication, and an HTTP connection pool. Create it once and reuse it
+/// for all requests; every API method takes `&self`.
+///
+/// The API calls themselves are methods on this type, e.g.
+/// [`JLC::cases_list`]. Endpoints not wrapped yet can be reached with
+/// [`JLC::get`].
+///
+/// # Example
+///
+/// ```no_run
+/// # async fn run() -> Result<(), jl::Error> {
+/// let jlc = jl::JLC::new("admin", "secret", "jlawyer.example.com", 8080, false);
+///
+/// let cases = jlc.cases_list().await?;
+/// println!("{} cases", cases.len());
+/// # Ok(())
+/// # }
+/// ```
 pub struct JLC {
     user: String,
     password: String,
@@ -10,6 +31,24 @@ pub struct JLC {
 }
 
 impl JLC {
+    /// Creates a client for the j-lawyer server at `host:port`.
+    ///
+    /// The REST API is expected below `/j-lawyer-io/rest`, the default path
+    /// of j-lawyer.org installations. For `host = "jlawyer.example.com"`,
+    /// `port = 8443` and `ssl = true` the base URL is
+    /// `https://jlawyer.example.com:8443/j-lawyer-io/rest`.
+    ///
+    /// * `user`, `password` – credentials of a j-lawyer user, sent with every
+    ///   request via HTTP basic authentication. Accepts `&str`, `String` or
+    ///   `&String`.
+    /// * `host` – host name, IPv4 or IPv6 address. IPv6 addresses may be
+    ///   given with or without square brackets.
+    /// * `port` – the server's HTTP(S) port.
+    /// * `ssl` – `true` for HTTPS, `false` for plain HTTP. Note that with
+    ///   plain HTTP the credentials travel unencrypted.
+    ///
+    /// No connection is made here. An unreachable server or wrong
+    /// credentials only show up as an error on the first request.
     pub fn new(user: impl Into<String>, password: impl Into<String>, host: &str, port: u16, ssl: bool) -> Self {
         // IPv6 addresses must be enclosed in brackets inside a URL.
         let host = if host.contains(':') && !host.starts_with('[') {
@@ -23,7 +62,7 @@ impl JLC {
         } else {
             format!("http://{}:{}/j-lawyer-io/rest", host, port)
         };
-
+        
         JLC {
             user: user.into(),
             password: password.into(),
@@ -32,6 +71,31 @@ impl JLC {
         }
     }
 
+    /// Sends an authenticated `GET` request and returns the raw response.
+    ///
+    /// `path` is appended to the base URL and must start with `/`,
+    /// e.g. `"/v1/cases/list"`.
+    ///
+    /// This is a low-level escape hatch for endpoints this crate does not
+    /// wrap yet. Unlike the typed API methods it does **not** check the
+    /// response status; a `401` or `404` answer is returned as `Ok`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Http`] if the request could not be sent or no
+    /// response was received.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # async fn run(jlc: jl::JLC) -> Result<(), Box<dyn std::error::Error>> {
+    /// let response = jlc.get("/v1/cases/list").await?;
+    /// if response.status().is_success() {
+    ///     println!("{}", response.text().await?);
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
     pub async fn get(&self, path: &str) -> Result<Response, Error> {
         self.client.get(format!("{}{}", self.base_url, path))
             .basic_auth(&self.user, Some(&self.password))

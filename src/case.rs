@@ -3,6 +3,25 @@ use std::fmt;
 use serde::{Serialize, Deserialize};
 use jiff::ZonedDateTime;
 
+/// Overview data of a case (*Akte*), as returned by
+/// [`JLC::cases_list`](crate::JLC::cases_list).
+///
+/// Corresponds to the API's case overview object (`dateChanged`,
+/// `externalID`, `fileNumber`, `id`, `name`, `reason`).
+///
+/// The [`Display`](fmt::Display) implementation renders a German,
+/// multi-line summary intended for end users:
+///
+/// ```text
+/// Kurzrubrum:   Müller ./. Schmidt
+/// wegen:        Kaufvertrag
+/// Aktenzeichen: 00012/26
+/// ID:           abc123
+/// Externe ID:   EXT-1
+/// Geändert am:  2026-03-01T10:15:30+01:00[Europe/Berlin]
+/// ```
+///
+/// The `Externe ID` line is omitted if the case has no external ID.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Case {
