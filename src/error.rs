@@ -23,3 +23,32 @@ fn status_hint(status: StatusCode) -> &'static str {
         _ => "",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_message_with_hint() {
+        assert_eq!(
+            Error::Status(StatusCode::UNAUTHORIZED).to_string(),
+            "Der j-lawyer-Server hat mit Statuscode 401 geantwortet (Benutzername oder Passwort falsch)"
+        );
+        assert_eq!(
+            Error::Status(StatusCode::FORBIDDEN).to_string(),
+            "Der j-lawyer-Server hat mit Statuscode 403 geantwortet (keine Berechtigung)"
+        );
+        assert_eq!(
+            Error::Status(StatusCode::NOT_FOUND).to_string(),
+            "Der j-lawyer-Server hat mit Statuscode 404 geantwortet (Adresse nicht gefunden)"
+        );
+    }
+
+    #[test]
+    fn status_message_without_hint() {
+        assert_eq!(
+            Error::Status(StatusCode::INTERNAL_SERVER_ERROR).to_string(),
+            "Der j-lawyer-Server hat mit Statuscode 500 geantwortet"
+        );
+    }
+}
