@@ -3,34 +3,35 @@ use reqwest::{Client, Response};
 pub struct JLC<'a> {
     user: &'a String,
     password: &'a String,
-    host: &'a String,
-    port: u32,
-    ssl: bool,
+    //host: &'a String,
+    //port: u32,
+    //ssl: bool,
+    base_url: String,
     client: Client
 }
 
 impl<'a> JLC<'a> {
-    pub fn new(user: &'a String, password: &'a String, host: &'a String, port: u32, ssl: bool) -> Self {
+    pub fn new(user: &'a String, password: &'a String, host: &String, port: u32, ssl: bool) -> Self {
+        let base_url = if ssl {
+            format!("https://{}:{}/j-lawyer-io/rest", host, port)
+        } else {
+            format!("http://{}:{}/j-lawyer-io/rest", host, port)
+        };
+        
         JLC {
             user,
             password,
-            host,
-            port,
-            ssl,
+            //host,
+            //port,
+            //ssl,
+            base_url,
             client: Client::new()
         }
     }
 
-    pub async fn execute(&self) -> Result<Response, reqwest::Error> {
-        let url = if self.ssl {
-            format!("https://{}:{}", self.host, self.port)
-        } else {
-            format!("http://{}:{}", self.host, self.port)
-        };
-
-        self.client.get(format!("{url}/j-lawyer-io/rest/v1/cases/list"))
+    pub async fn get(&self, path: &str) -> impl Future<Output = Result<Response, reqwest::Error>> {
+        self.client.get(format!("{}/{}", self.base_url, path))
             .basic_auth(&self.user, Some(&self.password))
             .send()
-            .await
-    }
+    }        
 }

@@ -1,3 +1,6 @@
+mod error;
+pub use error::Error;
+
 mod jlc;
 pub use jlc::JLC;
 
