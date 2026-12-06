@@ -30,9 +30,9 @@ impl<'a> JLC<'a> {
     }
 
     pub async fn get(&self, path: &str) -> impl Future<Output = Result<Response, reqwest::Error>> {
-        let url = format!("{}/{}", self.base_url, path);
+        let url = format!("{}{}", self.base_url, path);
         println!("{}", url);
-        self.client.get(format!("{}/{}", self.base_url, path))
+        self.client.get(format!("{}{}", self.base_url, path))
             .basic_auth(&self.user, Some(&self.password))
             .send()
     }        
