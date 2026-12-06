@@ -4,4 +4,4 @@ pub use jlc::JLC;
 mod case;
 pub use case::Case;
 
-//mod cases;
+mod cases;
