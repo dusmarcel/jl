@@ -2,6 +2,16 @@
 name = "jl"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.85"
+description = "Idiomatic async client for the j-lawyer.org REST API"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/dusmarcel/jl"
+readme = "README.md"
+keywords = ["j-lawyer", "legal", "rest", "api", "client"]
+categories = ["api-bindings", "web-programming::http-client"]
+# Not intended for crates.io yet; remove this line (and pick a free crate
+# name, `jl` is taken) once publishing is planned.
+publish = false
 
 [dependencies]
 jiff = { version = "1.1.0", features = ["serde"] }
