@@ -7,7 +7,7 @@ use jiff::ZonedDateTime;
 /// [`JLC::cases_list`](crate::JLC::cases_list).
 ///
 /// Corresponds to the API's case overview object (`dateChanged`,
-/// `externalID`, `fileNumber`, `id`, `name`, `reason`).
+/// `externalId`, `fileNumber`, `id`, `name`, `reason`).
 ///
 /// The [`Display`](fmt::Display) implementation renders a German,
 /// multi-line summary intended for end users:
@@ -26,7 +26,6 @@ use jiff::ZonedDateTime;
 #[serde(rename_all = "camelCase")]
 pub struct Case {
     date_changed: ZonedDateTime,
-    #[serde(rename = "externalID")]
     external_id: Option<String>,
     file_number: String,
     id: String,
@@ -34,14 +33,14 @@ pub struct Case {
     reason: String
 }
 
-impl std::fmt::Display for Case {
+impl fmt::Display for Case {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         writeln!(f, "Kurzrubrum:   {}", self.name)?;
         writeln!(f, "wegen:        {}", self.reason)?;
         writeln!(f, "Aktenzeichen: {}", self.file_number)?;
         writeln!(f, "ID:           {}", self.id)?;
         if let Some(ref external_id) =  self.external_id {
-            writeln!(f, "Externe ID:   {}", external_id)?;    
+            writeln!(f, "Externe ID:   {}", external_id)?;
         }
         write!(f, "Geändert am:  {}", self.date_changed)
     }
@@ -53,7 +52,7 @@ mod tests {
 
     const FULL: &str = r#"{
         "dateChanged": "2026-03-01T10:15:30+01:00[Europe/Berlin]",
-        "externalID": "EXT-1",
+        "externalId": "EXT-1",
         "fileNumber": "00012/26",
         "id": "abc123",
         "name": "Müller ./. Schmidt",
@@ -80,8 +79,31 @@ mod tests {
         let with_null = FULL.replace(r#""EXT-1""#, "null");
         assert_eq!(parse(&with_null).external_id, None);
 
-        let missing = FULL.replace(r#""externalID": "EXT-1","#, "");
+        let missing = FULL.replace(r#""externalId": "EXT-1","#, "");
         assert_eq!(parse(&missing).external_id, None);
+    }
+
+    /// The server sends `externalId` (from the Java getter
+    /// `getExternalId`); the spelling `externalID` must not be picked up.
+    #[test]
+    fn ignores_external_id_with_wrong_case() {
+        let json = FULL.replace(r#""externalId""#, r#""externalID""#);
+        assert_eq!(parse(&json).external_id, None);
+    }
+
+    /// A list entry exactly as returned by a j-lawyer test server
+    /// (`GET /v1/cases/list`); `null` values are omitted by the server.
+    #[test]
+    fn parses_real_server_response() {
+        let json = r#"[
+            {"dateChanged":"2026-12-12T22:54:05Z[UTC]","fileNumber":"00002/26","id":"6c76a83ac0a8b2227cad910ec551c546","name":"balroq","reason":""},
+            {"dateChanged":"2026-12-13T20:13:30Z[UTC]","externalId":"EXT-TEST-1","fileNumber":"00003/26","id":"7109fd4ac0a8b222044cab61292e50b6","name":"Testakte externe ID","reason":"API-Test"}
+        ]"#;
+        let cases: Vec<Case> = serde_json::from_str(json).expect("valid list");
+        assert_eq!(cases[0].external_id, None);
+        assert_eq!(cases[0].reason, "");
+        assert_eq!(cases[1].external_id.as_deref(), Some("EXT-TEST-1"));
+        assert!(cases[1].to_string().contains("Externe ID:   EXT-TEST-1\n"));
     }
 
     #[test]
@@ -115,7 +137,7 @@ mod tests {
     #[test]
     fn serializes_with_api_field_names() {
         let json = serde_json::to_string(&parse(FULL)).unwrap();
-        assert!(json.contains(r#""externalID":"EXT-1""#));
+        assert!(json.contains(r#""externalId":"EXT-1""#));
         assert!(json.contains(r#""fileNumber":"00012/26""#));
         assert!(json.contains(r#""dateChanged":"#));
         let again = parse(&json);

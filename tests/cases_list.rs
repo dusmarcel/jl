@@ -11,7 +11,7 @@ const PASSWORD: &str = "secret";
 fn case_json(id: &str) -> serde_json::Value {
     serde_json::json!({
         "dateChanged": "2026-03-01T10:15:30+01:00[Europe/Berlin]",
-        "externalID": null,
+        "externalId": null,
         "fileNumber": "00012/26",
         "id": id,
         "name": "Müller ./. Schmidt",
@@ -46,6 +46,29 @@ async fn returns_cases_and_sends_basic_auth() {
     assert_eq!(cases.len(), 2);
     assert!(cases[0].to_string().contains("ID:           a"));
     assert!(cases[1].to_string().contains("ID:           b"));
+}
+
+/// The server omits `null` fields and sends the external ID as `externalId`.
+#[tokio::test]
+async fn external_id_is_read_and_displayed() {
+    let (server, host, port) = server().await;
+    let mut with_ext = case_json("a");
+    with_ext["externalId"] = serde_json::json!("EXT-TEST-1");
+    let mut without_ext = case_json("b");
+    without_ext.as_object_mut().unwrap().remove("externalId");
+    Mock::given(method("GET"))
+        .and(path(PATH))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(serde_json::json!([with_ext, without_ext])),
+        )
+        .mount(&server)
+        .await;
+
+    let jlc = JLC::new(USER, PASSWORD, &host, port, false);
+    let cases = jlc.cases_list().await.expect("cases");
+
+    assert!(cases[0].to_string().contains("Externe ID:   EXT-TEST-1\n"));
+    assert!(!cases[1].to_string().contains("Externe ID"));
 }
 
 #[tokio::test]
