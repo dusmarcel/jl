@@ -1,4 +1,5 @@
 use reqwest::{Client, Response};
+use serde::de::DeserializeOwned;
 
 use crate::Error;
 
@@ -102,6 +103,27 @@ impl JLC {
             .send()
             .await
             .map_err(Error::Http)
+    }
+
+    /// Sends an authenticated `GET` request, checks the status and parses
+    /// the JSON body as `T`.
+    ///
+    /// Shared implementation of the typed API methods such as
+    /// [`JLC::cases_list`].
+    ///
+    /// # Errors
+    ///
+    /// * [`Error::Http`] – the server could not be reached.
+    /// * [`Error::Status`] – the server answered with a non-success status.
+    /// * [`Error::Json`] – the response body could not be parsed as `T`.
+    pub(crate) async fn get_json<T: DeserializeOwned>(&self, path: &str) -> Result<T, Error> {
+        let response = self.get(path).await?;
+
+        if !response.status().is_success() {
+            return Err(Error::Status(response.status()))
+        }
+
+        response.json().await.map_err(Error::Json)
     }
 }
 
