@@ -1,3 +1,5 @@
+use std::fmt;
+
 use serde::{Serialize, Deserialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -16,13 +18,14 @@ pub struct Calendar {
 
 impl std::fmt::Display for Calendar {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        writeln!(f, "Kurzrubrum:   {}", self.name)?;
-        writeln!(f, "wegen:        {}", self.reason)?;
-        writeln!(f, "Aktenzeichen: {}", self.file_number)?;
-        writeln!(f, "ID:           {}", self.id)?;
-        if let Some(ref external_id) =  self.external_id {
-            writeln!(f, "Externe ID:   {}", external_id)?;    
-        }
-        write!(f, "Geändert am:  {}", self.date_changed)
+        writeln!(f, "Hintergrundfarbe:    {}", self.background)?;
+        writeln!(f, "Host für die Cloud:  {}", self.cloud_host)?;
+        writeln!(f, "Pfad auf dem Host:   {}", self.cloud_path)?;
+        writeln!(f, "Port auf dem Host:   {}", self.id)?;
+        writeln!(f, "SSL-Verschlüsselung: {}", self.cloud_ssl)?;
+        writeln!(f, "Anzeigename:         {}", self.display_name)?;
+        writeln!(f, "Ereignistyp:         {}", self.event_type)?;
+        writeln!(f, "Link:                {}", self.href)?;
+        write!(f, "ID:                  {}", self.id)
     }
 }
