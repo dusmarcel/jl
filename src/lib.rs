@@ -26,9 +26,10 @@
 //!
 //! # Supported endpoints
 //!
-//! | Endpoint             | Method              | Returns            |
-//! |----------------------|---------------------|--------------------|
-//! | `GET /v1/cases/list` | [`JLC::cases_list`] | `Vec<`[`Case`]`>`  |
+//! | Endpoint                 | Method                  | Returns               |
+//! |--------------------------|-------------------------|-----------------------|
+//! | `GET /v1/cases/list`     | [`JLC::cases_list`]     | `Vec<`[`Case`]`>`     |
+//! | `GET /v4/calendars/list` | [`JLC::calendars_list`] | `Vec<`[`Calendar`]`>` |
 //!
 //! Endpoints not wrapped yet can be called with [`JLC::get`], which returns
 //! the raw HTTP response.
@@ -42,7 +43,8 @@
 //! # Language
 //!
 //! The API and this documentation are in English. Text meant for end users,
-//! such as the [`Display`](std::fmt::Display) output of [`Case`] and the
+//! such as the [`Display`](std::fmt::Display) output of [`Case`] and
+//! [`Calendar`] and the
 //! messages of [`Error`], is in German, because j-lawyer.org is used almost
 //! exclusively in German-speaking countries.
 //!
