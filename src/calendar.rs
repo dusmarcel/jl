@@ -6,7 +6,7 @@ use serde::{Serialize, Deserialize};
 #[serde(rename_all = "camelCase")]
 pub struct Calendar {
     background: isize,
-    cloud_host: String,
+    cloud_host: Option<String>,
     cloud_path: String,
     cloud_port: isize,
     cloud_ssl: bool,
@@ -19,7 +19,9 @@ pub struct Calendar {
 impl std::fmt::Display for Calendar {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         writeln!(f, "Hintergrundfarbe:    {}", self.background)?;
-        writeln!(f, "Host für die Cloud:  {}", self.cloud_host)?;
+        if let Some(ref cloud_host) = self.cloud_host {
+            writeln!(f, "Host für die Cloud:  {}", cloud_host)?;
+        }
         writeln!(f, "Pfad auf dem Host:   {}", self.cloud_path)?;
         writeln!(f, "Port auf dem Host:   {}", self.id)?;
         writeln!(f, "SSL-Verschlüsselung: {}", self.cloud_ssl)?;
