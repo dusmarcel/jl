@@ -21,28 +21,37 @@ use jiff::ZonedDateTime;
 /// Geändert am:  2026-03-01T10:15:30+01:00[Europe/Berlin]
 /// ```
 ///
-/// The `Externe ID` line is omitted if the case has no external ID.
+/// The lines `wegen`, `Externe ID` and `Geändert am` are omitted if the
+/// respective value is missing. The server sends a reason entered as empty
+/// text as `""`, which is shown as an empty `wegen` line.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Case {
-    date_changed: ZonedDateTime,
+    date_changed: Option<ZonedDateTime>,
     external_id: Option<String>,
     file_number: String,
     id: String,
     name: String,
-    reason: String
+    reason: Option<String>
 }
 
 impl fmt::Display for Case {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         writeln!(f, "Kurzrubrum:   {}", self.name)?;
-        writeln!(f, "wegen:        {}", self.reason)?;
-        writeln!(f, "Aktenzeichen: {}", self.file_number)?;
-        writeln!(f, "ID:           {}", self.id)?;
-        if let Some(ref external_id) =  self.external_id {
-            writeln!(f, "Externe ID:   {}", external_id)?;
+        if let Some(ref reason) = self.reason {
+            writeln!(f, "wegen:        {}", reason)?;
         }
-        write!(f, "Geändert am:  {}", self.date_changed)
+        writeln!(f, "Aktenzeichen: {}", self.file_number)?;
+        // The last line has no trailing newline. As the lines after `ID`
+        // are optional, they start with the newline instead.
+        write!(f, "ID:           {}", self.id)?;
+        if let Some(ref external_id) = self.external_id {
+            write!(f, "\nExterne ID:   {}", external_id)?;
+        }
+        if let Some(ref date_changed) = self.date_changed {
+            write!(f, "\nGeändert am:  {}", date_changed)?;
+        }
+        Ok(())
     }
 }
 
@@ -69,9 +78,9 @@ mod tests {
         assert_eq!(case.id, "abc123");
         assert_eq!(case.file_number, "00012/26");
         assert_eq!(case.name, "Müller ./. Schmidt");
-        assert_eq!(case.reason, "Kaufvertrag");
+        assert_eq!(case.reason.as_deref(), Some("Kaufvertrag"));
         assert_eq!(case.external_id.as_deref(), Some("EXT-1"));
-        assert_eq!(case.date_changed.year(), 2026);
+        assert_eq!(case.date_changed.as_ref().map(|d| d.year()), Some(2026));
     }
 
     #[test]
@@ -101,7 +110,7 @@ mod tests {
         ]"#;
         let cases: Vec<Case> = serde_json::from_str(json).expect("valid list");
         assert_eq!(cases[0].external_id, None);
-        assert_eq!(cases[0].reason, "");
+        assert_eq!(cases[0].reason.as_deref(), Some(""));
         assert_eq!(cases[1].external_id.as_deref(), Some("EXT-TEST-1"));
         assert!(cases[1].to_string().contains("Externe ID:   EXT-TEST-1\n"));
     }
@@ -126,11 +135,29 @@ mod tests {
         assert!(serde_json::from_str::<Case>(&json).is_err());
     }
 
-    /// Documents current behaviour: `reason` is required, so a `null`
-    /// from the server makes the whole list fail to deserialize.
     #[test]
-    fn rejects_null_reason() {
-        let json = FULL.replace(r#""Kaufvertrag""#, "null");
+    fn reason_null_or_missing() {
+        let with_null = FULL.replace(r#""Kaufvertrag""#, "null");
+        assert_eq!(parse(&with_null).reason, None);
+
+        let missing = FULL.replace(r#""reason": "Kaufvertrag""#, "")
+            .replace(r#""name": "Müller ./. Schmidt","#, r#""name": "Müller ./. Schmidt""#);
+        assert_eq!(parse(&missing).reason, None);
+    }
+
+    #[test]
+    fn date_changed_null_or_missing() {
+        let with_null = FULL.replace(r#""2026-03-01T10:15:30+01:00[Europe/Berlin]""#, "null");
+        assert!(parse(&with_null).date_changed.is_none());
+
+        let missing = FULL.replace(r#""dateChanged": "2026-03-01T10:15:30+01:00[Europe/Berlin]","#, "");
+        assert!(parse(&missing).date_changed.is_none());
+    }
+
+    /// An invalid timestamp is still an error, not silently `None`.
+    #[test]
+    fn rejects_invalid_date_changed() {
+        let json = FULL.replace("2026-03-01T10:15:30+01:00[Europe/Berlin]", "gestern");
         assert!(serde_json::from_str::<Case>(&json).is_err());
     }
 
@@ -159,6 +186,57 @@ Geändert am:  2026-03-01T10:15:30+01:00[Europe/Berlin]";
     #[test]
     fn display_without_external_id() {
         let json = FULL.replace(r#""EXT-1""#, "null");
-        assert!(!parse(&json).to_string().contains("Externe ID"));
+        let expected = "\
+Kurzrubrum:   Müller ./. Schmidt
+wegen:        Kaufvertrag
+Aktenzeichen: 00012/26
+ID:           abc123
+Geändert am:  2026-03-01T10:15:30+01:00[Europe/Berlin]";
+        assert_eq!(parse(&json).to_string(), expected);
+    }
+
+    #[test]
+    fn display_without_reason() {
+        let json = FULL.replace(r#""Kaufvertrag""#, "null");
+        let text = parse(&json).to_string();
+        assert!(!text.contains("wegen"));
+        assert!(text.contains("Kurzrubrum:   Müller ./. Schmidt\nAktenzeichen: 00012/26\n"));
+    }
+
+    /// An empty reason (as stored by the j-lawyer client) keeps its line.
+    #[test]
+    fn display_with_empty_reason() {
+        let json = FULL.replace(r#""Kaufvertrag""#, r#""""#);
+        assert!(parse(&json).to_string().contains("\nwegen:        \n"));
+    }
+
+    /// Without date the output ends with the `Externe ID` line, without a
+    /// trailing newline.
+    #[test]
+    fn display_without_date_changed() {
+        let json = FULL.replace(r#""2026-03-01T10:15:30+01:00[Europe/Berlin]""#, "null");
+        let text = parse(&json).to_string();
+        assert!(!text.contains("Geändert am"));
+        assert!(text.ends_with("Externe ID:   EXT-1"));
+    }
+
+    /// Only required fields: the output ends with the `ID` line.
+    #[test]
+    fn display_minimal() {
+        let json = r#"{"fileNumber":"00012/26","id":"abc123","name":"Müller ./. Schmidt"}"#;
+        let expected = "\
+Kurzrubrum:   Müller ./. Schmidt
+Aktenzeichen: 00012/26
+ID:           abc123";
+        assert_eq!(parse(json).to_string(), expected);
+    }
+
+    #[test]
+    fn serializes_missing_values_as_null() {
+        let json = r#"{"fileNumber":"00012/26","id":"abc123","name":"Müller ./. Schmidt"}"#;
+        let out = serde_json::to_string(&parse(json)).unwrap();
+        assert!(out.contains(r#""reason":null"#));
+        assert!(out.contains(r#""dateChanged":null"#));
+        assert!(parse(&out).reason.is_none());
     }
 }
