@@ -12,7 +12,7 @@ pub struct Calendar {
     cloud_ssl: bool,
     display_name: String,
     event_type: String,
-    href: String,
+    href: Option<String>,
     id: String
 }
 
@@ -29,7 +29,9 @@ impl std::fmt::Display for Calendar {
         writeln!(f, "SSL-Verschlüsselung: {}", self.cloud_ssl)?;
         writeln!(f, "Anzeigename:         {}", self.display_name)?;
         writeln!(f, "Ereignistyp:         {}", self.event_type)?;
-        writeln!(f, "Link:                {}", self.href)?;
+        if let Some(ref href) = self.href {
+            writeln!(f, "Link:                {}", href)?;
+        }
         write!(f, "ID:                  {}", self.id)
     }
 }
