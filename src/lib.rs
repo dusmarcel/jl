@@ -64,6 +64,6 @@ pub use case::Case;
 mod cases;
 
 mod calendar;
-pub use calendar::Calendar;
+pub use calendar::{Calendar, EventType};
 
 mod calendars;

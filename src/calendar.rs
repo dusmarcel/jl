@@ -20,7 +20,7 @@ use serde::{Serialize, Deserialize};
 /// Port auf dem Host:   443
 /// SSL-Verschlüsselung: ja
 /// Anzeigename:         Fristen
-/// Ereignistyp:         RESPITE
+/// Ereignistyp:         Fristen
 /// Link:                https://cloud.example.com/remote.php/dav/calendars/kanzlei/fristen/
 /// ID:                  cal-1
 /// ```
@@ -39,9 +39,38 @@ pub struct Calendar {
     cloud_port: u16,
     cloud_ssl: bool,
     display_name: String,
-    event_type: String,
+    event_type: EventType,
     href: Option<String>,
     id: String
+}
+
+/// The kind of entries a [`Calendar`] holds.
+///
+/// Serialized as the API's `eventType` strings `FOLLOWUP`, `RESPITE` and
+/// `EVENT`. Any other value makes deserialization fail.
+///
+/// The [`Display`](fmt::Display) implementation renders the German plural
+/// used for calendar types in j-lawyer: `Wiedervorlagen`, `Fristen` or
+/// `Termine`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum EventType {
+    /// Follow-ups (*Wiedervorlagen*), API value `FOLLOWUP`.
+    Followup,
+    /// Deadlines (*Fristen*), API value `RESPITE`.
+    Respite,
+    /// Appointments (*Termine*), API value `EVENT`.
+    Event,
+}
+
+impl fmt::Display for EventType {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            EventType::Followup => "Wiedervorlagen",
+            EventType::Respite => "Fristen",
+            EventType::Event => "Termine",
+        })
+    }
 }
 
 impl fmt::Display for Calendar {
@@ -102,7 +131,7 @@ mod tests {
         assert_eq!(cal.cloud_port, 443);
         assert!(cal.cloud_ssl);
         assert_eq!(cal.display_name, "Fristen");
-        assert_eq!(cal.event_type, "RESPITE");
+        assert_eq!(cal.event_type, EventType::Respite);
         assert_eq!(
             cal.href.as_deref(),
             Some("https://cloud.example.com/remote.php/dav/calendars/kanzlei/fristen/")
@@ -188,7 +217,7 @@ mod tests {
         assert_eq!(lines[3], "Port auf dem Host:   443");
         assert_eq!(lines[4], "SSL-Verschlüsselung: ja");
         assert_eq!(lines[5], "Anzeigename:         Fristen");
-        assert_eq!(lines[6], "Ereignistyp:         RESPITE");
+        assert_eq!(lines[6], "Ereignistyp:         Fristen");
         assert_eq!(lines[7], "Link:                https://cloud.example.com/remote.php/dav/calendars/kanzlei/fristen/");
         assert_eq!(lines[8], "ID:                  cal-1");
     }
@@ -215,6 +244,54 @@ mod tests {
             let text = parse(&json).to_string();
             let first = text.lines().next().unwrap();
             assert_eq!(first, format!("Hintergrundfarbe:    {expected}"), "value {value}");
+        }
+    }
+
+    const EVENT_TYPES: [(EventType, &str, &str); 3] = [
+        (EventType::Followup, "FOLLOWUP", "Wiedervorlagen"),
+        (EventType::Respite, "RESPITE", "Fristen"),
+        (EventType::Event, "EVENT", "Termine"),
+    ];
+
+    #[test]
+    fn event_type_deserializes_api_values() {
+        for (event_type, api, _) in EVENT_TYPES {
+            let parsed: EventType = serde_json::from_str(&format!(r#""{api}""#)).unwrap();
+            assert_eq!(parsed, event_type);
+        }
+    }
+
+    #[test]
+    fn event_type_serializes_api_values() {
+        for (event_type, api, _) in EVENT_TYPES {
+            assert_eq!(serde_json::to_string(&event_type).unwrap(), format!(r#""{api}""#));
+        }
+    }
+
+    #[test]
+    fn event_type_display_is_german_plural() {
+        for (event_type, _, german) in EVENT_TYPES {
+            assert_eq!(event_type.to_string(), german);
+        }
+    }
+
+    /// Unknown, lower-case or missing values make the whole calendar fail.
+    #[test]
+    fn rejects_invalid_event_type() {
+        for value in [r#""TODO""#, r#""respite""#, r#""""#, "null", "1"] {
+            let json = FULL.replace(r#""RESPITE""#, value);
+            assert!(serde_json::from_str::<Calendar>(&json).is_err(), "accepted {value}");
+        }
+    }
+
+    #[test]
+    fn display_shows_each_event_type() {
+        for (_, api, german) in EVENT_TYPES {
+            let json = FULL.replace("RESPITE", api);
+            assert!(
+                parse(&json).to_string().contains(&format!("Ereignistyp:         {german}\n")),
+                "{api}"
+            );
         }
     }
 
